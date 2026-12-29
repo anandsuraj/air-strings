@@ -1,6 +1,6 @@
-# Air Strings
+# धुन (Dhun)
 
-Stretch colourful strings in the air with your hands, then play them. It runs in the browser with a webcam, or with a mouse or touch.
+*Dhun* means tune. Stretch colourful strings in the air with your hands, then play them. It runs in the browser with a webcam, or with a mouse or touch.
 
 **[Try it live](https://anandsuraj.github.io/air-strings/)**
 
@@ -43,7 +43,7 @@ Open http://localhost:5177. Everything is in `index.html`; there is no build ste
 
 ## Privacy
 
-Hand tracking runs in your browser and the camera video is not uploaded. The page downloads the MediaPipe library from jsDelivr and the hand model from Google when you start the camera.
+Hand tracking runs in your browser and the camera video is not uploaded. The page downloads the MediaPipe library from jsDelivr and the hand model from Google when you start the camera. The landing page loads its fonts from Google Fonts.
 
 ## Credits
 

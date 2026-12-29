@@ -3,9 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Air Strings</title>
+<title>धुन · Dhun</title>
 <meta name="description" content="Stretch colourful strings in the air with your hands and play them. Runs in your browser with a webcam or mouse.">
-<link rel="icon" href="data:,">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b3a94'/%3E%3Cpath d='M3 11q6.500-7 13 0t13 0' fill='none' stroke='%23ff5c9e' stroke-width='4'/%3E%3Cpath d='M10 11v14M22 11v14' stroke='%23fff' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;800&display=swap">
 <style>
   * { box-sizing: border-box; margin: 0; }
   html, body { height: 100%; overflow: hidden; background: #0b0a10; color: #f4f1ea; font: 16px/1.5 system-ui, sans-serif; }
@@ -14,19 +16,31 @@
   button { font: inherit; color: inherit; cursor: pointer; border: 1px solid #ffffff40; background: #0b0a10cc; border-radius: 6px; padding: 8px 14px; }
   button:hover { background: #2a2735; }
   button:focus-visible { outline: 2px solid #ffd34d; outline-offset: 2px; }
-  #start { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; background: #0b0a10b8; overflow: auto; }
   #start[hidden], #tools[hidden], #log[hidden], #guide[hidden] { display: none; }
-  #start > div { max-width: 820px; }
-  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 40px; }
-  h2 { font-size: 17px; margin-bottom: 4px; }
-  h1 { font-size: 44px; line-height: 1.1; letter-spacing: -.02em; margin-bottom: 16px; }
-  ol { padding-left: 20px; margin-bottom: 24px; color: #d3cfda; }
+  /* Landing page: deep sky and coloured threads. The playing stage stays dark. */
+  #start { position: fixed; inset: 0; overflow: auto; touch-action: pan-y; color: #fff; background: #1a62b8 linear-gradient(#0b3a94, #2272c6); font-family: Mukta, system-ui, sans-serif; }
+  #sky { position: fixed; inset: 0; pointer-events: none; cursor: auto; }
+  #hero { position: relative; min-height: 100%; display: flex; flex-direction: column; align-items: flex-start; padding: 6vh 5vw 24px; }
+  h1 { font: 800 max(150px, min(38vw, 47vh, (94vh - 285px) / 1.22))/1.22 Mukta, 'Kohinoor Devanagari', 'Nirmala UI', sans-serif; color: transparent; user-select: none; white-space: nowrap; }
+  #pitch { font-size: clamp(18px, 1.7vw, 23px); line-height: 1.45; max-width: 25em; margin: 10px 0 26px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  #hero button { border: 2px solid #fff; background: #0b3a9466; padding: 11px 22px; border-radius: 999px; font-size: 18px; font-weight: 600; }
+  #hero button:hover { background: #0b3a94; }
+  #hero #cam { background: #fff; color: #1b1446; }
+  #hero #cam:hover { background: #dcebff; }
+  #start :focus-visible { outline: 3px solid #ffd23f; outline-offset: 3px; }
+  #hero footer { display: flex; justify-content: space-between; align-items: end; gap: 12px 32px; flex-wrap: wrap; width: 100%; margin-top: auto; padding-top: 28px; }
+  #hero a { color: #1b1446; font-weight: 600; text-underline-offset: 4px; display: inline-flex; gap: 8px; align-items: center; padding: 8px 18px; border-radius: 999px; background: #fff; }
+  dialog { margin: auto; width: min(760px, 92vw); max-height: 88vh; overflow: auto; border: 0; border-radius: 14px; padding: 28px 32px; background: #fff; color: #1b1446; font: 17px/1.5 Mukta, system-ui, sans-serif; }
+  dialog::backdrop { background: #1b144699; }
+  dialog button { background: #1b1446; color: #fff; border-radius: 999px; padding: 9px 22px; }
+  dialog button:hover { background: #34297a; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 36px; }
+  h2 { font-size: 20px; margin-bottom: 4px; }
+  ol { padding-left: 20px; margin-bottom: 20px; }
   li { margin: 6px 0; }
-  .row { display: flex; gap: 10px; flex-wrap: wrap; }
-  #cam { background: #ffd34d; color: #17130a; border-color: #ffd34d; font-weight: 600; }
-  #cam:hover { background: #ffe08a; }
   button:disabled { opacity: .6; cursor: wait; }
-  #msg { margin-top: 16px; min-height: 48px; color: #ffb59e; }
+  #msg { margin-top: 12px; min-height: 28px; font-weight: 600; }
   #tools { position: fixed; left: 16px; bottom: 16px; display: flex; flex-wrap: wrap; gap: 8px; max-width: calc(100% - 402px); }
   #tools .on { background: #ffd34d; color: #17130a; border-color: #ffd34d; }
   #tools button { font-size: 14px; }
@@ -42,7 +56,7 @@
   #guide b { color: #ffd34d; min-width: 28px; }
   #toast { position: fixed; top: 72px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 92vw; padding: 8px 18px; border-radius: 8px; background: #0b0a10d9; font-size: 20px; font-weight: 600; text-align: center; opacity: 0; transition: opacity .25s; pointer-events: none; }
   #toast.on { opacity: 1; }
-  @media (max-width: 640px) { .cols { grid-template-columns: 1fr; } #start { place-items: start center; } #guide { top: 16px; } #log { width: 100%; bottom: auto; top: 0; } #lines { height: 60px; } #tools { left: 10px; right: 10px; bottom: 10px; max-width: none; gap: 6px; } #tools button { padding: 6px 10px; } #toast { font-size: 16px; } }
+  @media (max-width: 640px) { .cols { grid-template-columns: 1fr; } #hero { padding-top: 13vh; } h1 { font-size: min(62vw, 34vh); } #hero button { font-size: 16px; padding: 10px 15px; } #hero footer { padding-top: 16px; } #guide { top: 16px; } #log { width: 100%; bottom: auto; top: 0; } #lines { height: 60px; } #tools { left: 10px; right: 10px; bottom: 10px; max-width: none; gap: 6px; } #tools button { padding: 6px 10px; } #toast { font-size: 16px; } }
 </style>
 </head>
 <body>
@@ -70,8 +84,20 @@
   <div id="stats"></div><div id="lines"></div>
 </div>
 
-<div id="start"><div>
-  <h1>Air Strings</h1>
+<div id="start">
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <div id="hero">
+    <h1 lang="hi">धुन</h1>
+    <p id="pitch">Pull strings out of thin air, let them hang there, and play them with your fingertips.</p>
+    <div class="row"><button id="cam">Start camera</button><button id="mouse">Play without camera</button><button id="how">How to play</button></div>
+    <p id="msg" role="status"></p>
+    <footer>
+      <span>These strings are real. Tap once for sound, then sweep across them.</span>
+      <a href="https://github.com/anandsuraj/air-strings" target="_blank" rel="noopener"><svg width="22" height="22" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.580 0 0 3.580 0 8c0 3.540 2.290 6.530 5.470 7.590.4.070.550-.170.550-.380 0-.190-.010-.820-.010-1.490-2.010.370-2.530-.490-2.690-.940-.090-.230-.480-.940-.820-1.130-.280-.150-.680-.520-.010-.530.630-.010 1.080.580 1.230.820.720 1.210 1.870.870 2.330.660.070-.520.280-.870.510-1.070-1.780-.200-3.640-.890-3.640-3.950 0-.870.310-1.590.820-2.150-.080-.200-.360-1.020.080-2.120 0 0 .670-.210 2.200.820.640-.180 1.320-.270 2-.270s1.360.090 2 .270c1.530-1.040 2.200-.820 2.200-.820.440 1.100.160 1.920.080 2.120.510.560.820 1.270.820 2.150 0 3.070-1.870 3.750-3.650 3.950.290.250.540.730.540 1.480 0 1.070-.010 1.930-.010 2.200 0 .210.150.460.550.380A8.010 8.010 0 0 0 16 8c0-4.420-3.580-8-8-8z"/></svg>Check it out on my GitHub</a>
+    </footer>
+  </div>
+</div>
+<dialog id="guideBox" aria-label="How to play">
   <div class="cols">
     <div><h2>Play</h2><ol>
       <li>Hold up 5 fingers. Five tuned strings appear.</li>
@@ -87,9 +113,8 @@
       <li>Press Space to loop what you play, then play over it.</li>
     </ol></div>
   </div>
-  <div class="row"><button id="cam">Start camera</button><button id="mouse">Use mouse instead</button></div>
-  <p id="msg" role="status"></p>
-</div></div>
+  <button id="gotIt">Got it</button>
+</dialog>
 
 <script type="module">
 const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
@@ -351,7 +376,7 @@ function toggleRec() {
       done();
       if (!parts.length) { toast('Nothing was recorded'); return; }
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(parts, { type: type.split(';')[0] }));
-      a.download = 'air-strings.' + (type.includes('mp4') ? 'mp4' : 'webm'); a.click();
+      a.download = 'dhun.' + (type.includes('mp4') ? 'mp4' : 'webm'); a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast('Video saved to your downloads');
     };
     rec.start(1000);
@@ -679,6 +704,78 @@ function frame() {
   stats(now);
 }
 frame();
+
+// ---------- Landing page: the title hangs from a string you can play ----------
+const sky = $('sky'), k2 = sky.getContext('2d'), title = document.querySelector('h1');
+const THREADS = ['#ff5c9e', '#ff8a3d', '#ffd23f', '#5fe08f', '#6fe0ff', '#c3b0ff', '#ff8cf0', '#ff5c9e'];
+const still = CALM < 1;
+const HERO_WIDTH = 7;
+let word = null, threads = [], skyD = 1, skyPtr = null, nextAuto = performance.now() + 700;
+
+// Draw the word once and find its top line (the shirorekha): the rows with the most ink.
+function layoutSky() {
+  skyD = Math.min(devicePixelRatio || 1, 2);
+  sky.width = W * skyD; sky.height = H * skyD;
+  const css = getComputedStyle(title), F = parseFloat(css.fontSize), box = title.getBoundingClientRect(), pad = Math.round(F * 0.3);
+  const c = document.createElement('canvas'); c.width = Math.ceil((box.left + F * 3.6) * skyD); c.height = Math.ceil((F * 1.3 + pad) * skyD);
+  const q = c.getContext('2d', { willReadFrequently: true });
+  q.scale(skyD, skyD); q.font = `${css.fontWeight} ${F}px ${css.fontFamily}`; q.fillStyle = '#fff'; q.fillText(title.textContent, pad, pad + F * 0.8);
+  const { data } = q.getImageData(0, 0, c.width, c.height), ink = [];
+  for (let y = 0; y < c.height; y++) { let n = 0; for (let x = 0; x < c.width; x += 2) if (data[(y * c.width + x) * 4 + 3] > 128) n++; ink.push(n); }
+  const most = Math.max(...ink), rows = ink.flatMap((n, y) => n > most * 0.85 ? [y] : []);
+  word = { c, left: box.left - pad, top: box.top + $('start').scrollTop - pad, line: (rows[0] + rows.at(-1) + 1) / 2 / skyD };
+  const y = word.top + word.line, narrow = W <= 640, n = narrow ? 6 : 8;
+  threads = [{ a: { x: -20, y }, b: { x: W + 20, y }, hero: true, i: 5 }];
+  // The rest form a harp: on wide screens beside the title, on phones hanging above it.
+  for (let i = 0; i < n; i++) threads.push(narrow
+    ? { a: { x: W * (0.04 + 0.21 * i), y: -10 }, b: { x: W * (0.2 + 0.125 * i), y }, i: 9 + i }
+    : { a: { x: W * (0.66 + 0.054 * i), y: -10 }, b: { x: W * (0.85 + 0.024 * i), y: H + 10 }, i: 9 + i });
+  threads.forEach((t, i) => Object.assign(t, { color: THREADS[(i + 7) % 8], amp: 0, t: 0, u: 0.5 }));
+}
+function skyPluck(t, vel, u) {
+  t.amp = (t.hero ? 7 : 9) + 13 * vel; t.t = performance.now(); t.u = u;
+}
+const skyWave = (t, s, now) => t.amp * Math.exp(-(now - t.t) / 650) * (Math.sin(Math.PI * s) * Math.sin(now * 0.055) + 0.5 * Math.sin(Math.PI * 4 * s) * Math.sin(now * 0.083));
+function skyFrame() {
+  if ($('start').hidden) return;
+  requestAnimationFrame(skyFrame);
+  const now = performance.now(), scroll = $('start').scrollTop;
+  if (now > nextAuto && !still) { const t = threads[Math.floor(Math.random() * threads.length)]; if (now - t.t > 900) skyPluck(t, 0.2, 0.2 + 0.6 * Math.random()); nextAuto = now + 900 + Math.random() * 1100; }
+  k2.setTransform(skyD, 0, 0, skyD, 0, 0); k2.clearRect(0, 0, W, H); k2.translate(0, -scroll); k2.lineCap = 'round';
+  const stroke = t => {
+    const dx = t.b.x - t.a.x, dy = t.b.y - t.a.y, len = Math.hypot(dx, dy);
+    k2.beginPath();
+    for (let i = 0; i <= 80; i++) { const s = i / 80, o = skyWave(t, s, now); k2.lineTo(t.a.x + dx * s - dy / len * o, t.a.y + dy * s + dx / len * o); }
+    k2.strokeStyle = t.color; k2.lineWidth = t.hero ? HERO_WIDTH : 3.5; k2.stroke();
+    const age = (now - t.t) / 600;
+    if (t.t && age < 1) for (const s of [t.u - age, t.u + age]) if (s > 0 && s < 1) { const o = skyWave(t, s, now); k2.globalAlpha = 1 - age; k2.fillStyle = t.color; k2.beginPath(); k2.arc(t.a.x + dx * s - dy / len * o, t.a.y + dy * s + dx / len * o, t.hero ? HERO_WIDTH : 7, 0, 7); k2.fill(); k2.globalAlpha = 1; }
+  };
+  threads.slice(1).forEach(stroke);
+  // The string runs behind the letters: over them it would close the gap in ध and turn it into घ.
+  stroke(threads[0]);
+  // Letters ride the string: thin columns, each shifted by the wave at that point.
+  const hero = threads[0], step = Math.round(3 * skyD);
+  for (let x = 0; x < word.c.width; x += step) {
+    const cx = word.left + x / skyD, w = Math.min(step, word.c.width - x);
+    k2.drawImage(word.c, x, 0, w, word.c.height, cx, word.top + skyWave(hero, (cx + 20) / (W + 40), now), w / skyD, word.c.height / skyD);
+  }
+}
+$('start').addEventListener('pointermove', e => {
+  const p = { x: e.clientX, y: e.clientY + $('start').scrollTop }, now = performance.now();
+  if (skyPtr) for (const t of threads) {
+    const hit = now - t.t > 90 && crossing(skyPtr, p, t.a, t.b);
+    if (!hit) continue;
+    const vel = clamp(dist(skyPtr, p) / 90, 0.15, 0.9);
+    skyPluck(t, vel, dist(hit, t.a) / dist(t.a, t.b)); if (ac) sound(noteAt(t.i), vel * 0.7, hit.x);
+  }
+  skyPtr = p;
+});
+$('start').addEventListener('pointerleave', () => { skyPtr = null; });
+$('start').addEventListener('click', initAudio);
+addEventListener('resize', () => { if (!$('start').hidden) layoutSky(); });
+$('how').onclick = () => $('guideBox').showModal(); $('gotIt').onclick = () => $('guideBox').close();
+layoutSky(); skyFrame();
+document.fonts.load('800 100px Mukta', title.textContent).then(layoutSky, () => {});
 
 // ---------- Start ----------
 async function loadTracker() {
