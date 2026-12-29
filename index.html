@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Air Strings</title>
+<meta name="description" content="Stretch colourful strings in the air with your hands and play them. Runs in your browser with a webcam or mouse.">
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; overflow: hidden; background: #0b0a10; color: #f4f1ea; font: 16px/1.5 system-ui, sans-serif; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+  video { display: none; }
+  button { font: inherit; color: inherit; cursor: pointer; border: 1px solid #ffffff40; background: #0b0a10cc; border-radius: 6px; padding: 8px 14px; }
+  button:hover { background: #2a2735; }
+  button:focus-visible { outline: 2px solid #ffd34d; outline-offset: 2px; }
+  #start { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; background: #0b0a10b8; overflow: auto; }
+  #start[hidden], #tools[hidden], #log[hidden], #guide[hidden] { display: none; }
+  #start > div { max-width: 820px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 40px; }
+  h2 { font-size: 17px; margin-bottom: 4px; }
+  h1 { font-size: 44px; line-height: 1.1; letter-spacing: -.02em; margin-bottom: 16px; }
+  ol { padding-left: 20px; margin-bottom: 24px; color: #d3cfda; }
+  li { margin: 6px 0; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  #cam { background: #ffd34d; color: #17130a; border-color: #ffd34d; font-weight: 600; }
+  #cam:hover { background: #ffe08a; }
+  button:disabled { opacity: .6; cursor: wait; }
+  #msg { margin-top: 16px; min-height: 48px; color: #ffb59e; }
+  #tools { position: fixed; left: 16px; bottom: 16px; display: flex; flex-wrap: wrap; gap: 8px; max-width: calc(100% - 402px); }
+  #tools .on { background: #ffd34d; color: #17130a; border-color: #ffd34d; }
+  #tools button { font-size: 14px; }
+  #log { position: fixed; right: 0; bottom: 0; width: 370px; max-width: 100%; background: #000000c7; font: 12px/1.55 ui-monospace, Menlo, monospace; pointer-events: none; }
+  #log header { display: flex; justify-content: space-between; padding: 5px 10px; border-bottom: 1px solid #ffffff2e; color: #b8ff5c; }
+  #stats { padding: 5px 10px 0; white-space: pre; }
+  #lines { padding: 2px 10px 8px; height: 160px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
+  #lines div { display: flex; justify-content: space-between; color: #aaa6b3; white-space: pre; }
+  #guide { position: fixed; left: 16px; top: 16px; width: 218px; padding: 10px; background: #0b0a10b8; border-radius: 8px; font-size: 14px; }
+  #guide p { padding: 0 6px 6px; color: #d3cfda; line-height: 1.35; }
+  #guide button { display: flex; gap: 10px; width: 100%; padding: 4px 6px; border: 0; background: none; text-align: left; }
+  #guide button:hover { background: #ffffff1f; }
+  #guide b { color: #ffd34d; min-width: 28px; }
+  #toast { position: fixed; top: 72px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 92vw; padding: 8px 18px; border-radius: 8px; background: #0b0a10d9; font-size: 20px; font-weight: 600; text-align: center; opacity: 0; transition: opacity .25s; pointer-events: none; }
+  #toast.on { opacity: 1; }
+  @media (max-width: 640px) { .cols { grid-template-columns: 1fr; } #start { place-items: start center; } #guide { top: 16px; } #log { width: 100%; bottom: auto; top: 0; } #lines { height: 60px; } #tools { left: 10px; right: 10px; bottom: 10px; max-width: none; gap: 6px; } #tools button { padding: 6px 10px; } #toast { font-size: 16px; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<video id="v" playsinline muted></video>
+
+<div id="tools" hidden>
+  <button id="rec">Record video (R)</button><button id="loop">Loop (Space)</button>
+  <button id="voice">Sound: Harp (S)</button><button id="scale">Scale: Dreamy (M)</button>
+  <button id="bg">Hide camera (V)</button><button id="share">Copy link (K)</button>
+  <button id="undo">Undo (Z)</button><button id="clear">Clear (C)</button><button id="help">Guide (H)</button><button id="panel">Log (L)</button>
+</div>
+<div id="guide" hidden>
+  <p>Hold one hand up and keep it still for a second:</p>
+  <button data-n="1"><b>1</b>Magic strum</button>
+  <button data-n="2"><b>2</b>Change colours</button>
+  <button data-n="3"><b>3</b>Beat on / off</button>
+  <button data-n="4"><b>4</b>Follow-the-light game</button>
+  <button data-n="5"><b>5</b>Make 5 strings</button>
+  <button data-n="0"><b>Fist</b>Clear screen</button>
+</div>
+<div id="toast" role="status"></div>
+<div id="log" hidden>
+  <header><span>live tracking</span><span id="fps"></span></header>
+  <div id="stats"></div><div id="lines"></div>
+</div>
+
+<div id="start"><div>
+  <h1>Air Strings</h1>
+  <div class="cols">
+    <div><h2>Play</h2><ol>
+      <li>Hold up 5 fingers. Five tuned strings appear.</li>
+      <li>Flick a fingertip across a string to play it. Faster is louder.</li>
+      <li>To make your own string, pinch with both hands, pull apart, let go. Longer is lower.</li>
+      <li>Pinch the end of a string to stretch it. Close it up to delete it.</li>
+    </ol></div>
+    <div><h2>Make it sound beautiful</h2><ol>
+      <li>Hold up 3 fingers for a beat, then play one string per beat.</li>
+      <li>Start and finish on C. Every note here fits the others.</li>
+      <li>Leave gaps. Let each string ring before the next.</li>
+      <li>New to this? Hold up 4 fingers and play the string that lights up.</li>
+      <li>Press Space to loop what you play, then play over it.</li>
+    </ol></div>
+  </div>
+  <div class="row"><button id="cam">Start camera</button><button id="mouse">Use mouse instead</button></div>
+  <p id="msg" role="status"></p>
+</div></div>
+
+<script type="module">
+const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+
+// ---------- Tuning knobs ----------
+const PINCH_ON = 0.24, PINCH_OFF = 0.38;   // thumb-index gap relative to hand size
+const SMOOTH = 0.7;                        // 1 = raw landmarks, lower = steadier but laggier
+const MIN_SPEED = 0.3;                     // slowest pluck, in screen heights per second
+const MAX_STRINGS = 24;
+const NOTES = 24, ROOT = 36; // C2
+const NAMES = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+const SCALES = [ // five notes each, so the harp, beat and game work in all of them
+  { name: 'Dreamy', steps: [0, 2, 3, 7, 8] }, { name: 'Bhoopali', steps: [0, 2, 4, 7, 9] },
+  { name: 'Malkauns', steps: [0, 3, 5, 8, 10] }, { name: 'Shivranjani', steps: [0, 2, 3, 7, 9] },
+  { name: 'Blues', steps: [0, 3, 5, 7, 10] },
+];
+let scale = 0;
+
+const $ = id => document.getElementById(id);
+const canvas = $('c'), g = canvas.getContext('2d'), video = $('v');
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+
+let W = 0, H = 0, strings = [], history = [], sparks = [], rings = [], lastPlay = 0, draft = null, landmarker = null;
+
+function resize() {
+  const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, 2);
+  if (W) for (const s of new Set([strings, ...history].flat())) for (const p of [s.a, s.b]) { p.x *= w / W; p.y *= h / H; }
+  W = w; H = h;
+  canvas.width = Math.round(w * d / 2) * 2; canvas.height = Math.round(h * d / 2) * 2; // even sizes, for the video encoder
+  g.setTransform(d, 0, 0, d, 0, 0);
+}
+addEventListener('resize', resize); resize();
+
+// ---------- Notes: longer string = lower note ----------
+const THEMES = [
+  { name: 'Rainbow', base: i => i * 15, span: 128 }, { name: 'Fire', base: i => 340 + i * 1.5, span: 75 },
+  { name: 'Ocean', base: i => 150 + i * 2, span: 90 }, { name: 'Candy', base: i => 265 + i * 2, span: 100 },
+];
+let theme = 0;
+const hue = (note, t = 0) => THEMES[theme].base(note.i) + t * THEMES[theme].span; // t runs 0..1 along the string
+const minLen = () => W * 0.06;
+function noteFor(len) {
+  const t = clamp((len - minLen()) / (W * 0.7 - minLen()));
+  return noteAt(Math.round((1 - t) * (NOTES - 1)));
+}
+function noteAt(i) {
+  const oct = Math.floor(i / 5), step = SCALES[scale].steps[i % 5], midi = ROOT + 12 * oct + step;
+  return { i, midi, name: NAMES[step] + (oct + 2), freq: 440 * 2 ** ((midi - 69) / 12) };
+}
+
+// ---------- Sound: Karplus-Strong, no samples ----------
+let ac, out, comp;
+const cache = new Map();
+function initAudio() {
+  if (ac) { ac.resume(); return; }
+  ac = new AudioContext({ latencyHint: 'interactive' });
+  out = ac.createGain(); out.gain.value = 0.7;
+  comp = ac.createDynamicsCompressor();
+  const verb = ac.createConvolver(), wet = ac.createGain();
+  const n = ac.sampleRate * 2, ir = ac.createBuffer(2, n, ac.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const d = ir.getChannelData(c);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3;
+  }
+  verb.buffer = ir; wet.gain.value = 0.22;
+  out.connect(comp); out.connect(verb).connect(wet).connect(comp); comp.connect(ac.destination);
+}
+
+function karplus(freq, bright, sr) {
+  const period = sr / freq;
+  // The averaging filter delays by half a sample; an allpass supplies the remaining fraction.
+  const L = Math.floor(period - 0.6), frac = period - 0.5 - L, ap = (1 - frac) / (1 + frac);
+  const line = new Float32Array(L), k = 0.08 + 0.9 * bright;
+  let lp = 0, mean = 0;
+  for (let pass = 0; pass < 2; pass++)
+    for (let i = 0; i < L; i++) { if (!pass) line[i] = Math.random() * 2 - 1; lp += k * (line[i] - lp); line[i] = lp; }
+  const pick = Math.max(1, Math.floor(L * 0.18)), src = line.slice();
+  for (let i = 0; i < L; i++) { line[i] = src[i] - 0.8 * src[(i - pick + L) % L]; mean += line[i] / L; }
+  for (let i = 0; i < L; i++) line[i] -= mean;
+
+  const n = Math.floor(sr * 4), y = new Float32Array(n), loss = 10 ** (-3 * period / (sr * 5));
+  let p = 0, last = 0, x1 = 0, y1 = 0, peak = 1e-6;
+  for (let i = 0; i < n; i++) {
+    const s = line[p], avg = loss * 0.5 * (s + last);
+    last = s; y[i] = s;
+    y1 = ap * (avg - y1) + x1; x1 = avg; line[p] = y1;
+    p = p + 1 === L ? 0 : p + 1;
+    peak = Math.max(peak, Math.abs(s));
+  }
+  const fade = sr * 0.3;
+  for (let i = 0; i < n; i++) y[i] *= Math.min(1, (n - i) / fade) / peak;
+  return y;
+}
+
+// Other voices, also computed sample by sample. b is brightness, 0..1.
+function fill(sr, secs, fn) {
+  const n = Math.floor(sr * secs), y = new Float32Array(n);
+  let peak = 1e-6;
+  for (let i = 0; i < n; i++) { y[i] = fn(i / sr); peak = Math.max(peak, Math.abs(y[i])); }
+  for (let i = 0; i < n; i++) y[i] *= Math.min(1, i / (sr * 0.002), (n - i) / (sr * 0.2)) / peak * 0.8;
+  return y;
+}
+const TAU = Math.PI * 2;
+const crystal = (f, b, sr) => fill(sr, 3, t => Math.sin(TAU * f * t + (0.6 + 2 * b) * Math.exp(-5 * t) * Math.sin(TAU * f * 3.5 * t)) * Math.exp(-1.8 * t));
+const marimba = (f, b, sr) => fill(sr, 1.5, t => Math.sin(TAU * f * t) * Math.exp(-5 * t) + (0.15 + 0.4 * b) * Math.sin(TAU * f * 3.98 * t) * Math.exp(-22 * t));
+// Harmonics bloom one after another, like a tanpura's buzzing bridge.
+function tanpura(f, b, sr) {
+  const n = Math.floor(sr * 4), y = new Float32Array(n);
+  for (let h = 1; h <= 16 && h * f < sr * 0.4; h++) {
+    const w = 2 * Math.cos(TAU * f * h / sr), rise = 0.004 + 0.022 * h, amp = h ** (-0.9 + 0.5 * b);
+    let s1 = Math.sin(-TAU * f * h / sr), s2 = Math.sin(-2 * TAU * f * h / sr);
+    for (let i = 0; i < n; i++) { const s = w * s1 - s2; s2 = s1; s1 = s; const t = i / sr, k = t / rise; y[i] += amp * s * (k / (1 + k)) * Math.exp(-t * (1 + 0.12 * h)); }
+  }
+  let i = 0; return fill(sr, 4, () => y[i++] ?? 0);
+}
+const VOICES = [{ name: 'Harp', make: karplus }, { name: 'Crystal', make: crystal }, { name: 'Marimba', make: marimba }, { name: 'Tanpura', make: tanpura }];
+let voice = 0;
+
+function sound(note, vel, x, v = voice) {
+  if (!ac) return;
+  const b = Math.round(vel * 5), key = v + ':' + note.midi + ':' + b;
+  if (!cache.has(key)) {
+    const y = VOICES[v].make(note.freq, b / 5, ac.sampleRate), buf = ac.createBuffer(1, y.length, ac.sampleRate);
+    buf.copyToChannel(y, 0); cache.set(key, buf);
+    if (cache.size > 150) cache.delete(cache.keys().next().value);
+  }
+  const src = ac.createBufferSource(), gain = ac.createGain(), pan = ac.createStereoPanner();
+  src.buffer = cache.get(key); gain.gain.value = 0.12 + 0.6 * vel; pan.pan.value = clamp(x / W * 1.4 - 0.7, -1, 1);
+  src.connect(gain).connect(pan).connect(out); src.start();
+  src.onended = () => pan.disconnect();
+}
+
+// ---------- Strings ----------
+const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.3 : 1; // fewer particles if the system asks
+function burst(x, y, h, n, speed, shell) {
+  for (let i = 0; i < n * CALM; i++) {
+    const a = Math.random() * 6.283, v = speed * (shell ? 0.75 + Math.random() * 0.25 : 0.15 + Math.random() * 0.85);
+    sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, fade: 0.7 + Math.random() * 0.8, hue: h + Math.random() * THEMES[theme].span, size: 1 + Math.random() * 2, twinkle: Math.random() < 0.35 });
+  }
+  if (sparks.length > 900) sparks.splice(0, sparks.length - 900);
+}
+// A rocket climbs, then opens into a round shell.
+function rocket(x, y, h, power = 1) {
+  sparks.push({ x, y, vx: (Math.random() - 0.5) * 160, vy: -1.7 * y * (0.4 + 0.45 * Math.random()), life: 1, fade: 1.7, hue: h, size: 3, rocket: power });
+}
+function pluck(s, vel, at, now, v = voice, live = true) {
+  s.amp = 5 + 20 * vel; s.t = now; s.last = now; s.u = dist(at, s.a) / (dist(s.a, s.b) || 1);
+  sound(s.note, vel, at.x, v);
+  if (live) capture(s, vel, at, now);
+  const h = hue(s.note, s.u);
+  burst(at.x, at.y, h, 14 + vel * 40, 180 + 420 * vel);
+  rings.push({ x: at.x, y: at.y, hue: h, life: 1, size: 40 + 110 * vel });
+  if (vel > 0.55) rocket(at.x, at.y, h, vel);
+}
+
+const save = () => { history.push([...strings]); if (history.length > 30) history.shift(); };
+function addString(a, b, now) {
+  const len = dist(a, b);
+  if (len < minLen()) { say('string too short', 'drop'); return false; }
+  const s = { a: { ...a }, b: { ...b }, note: noteFor(len), amp: 0, t: now, last: 0 };
+  save(); strings.push(s);
+  if (strings.length > MAX_STRINGS) strings.shift();
+  pluck(s, 0.25, mid(a, b), now);
+  say('string ' + Math.round(len) + ' px', 'hold ' + s.note.name);
+  return true;
+}
+
+// Where segment p→q crosses segment a→b, or null.
+function crossing(p, q, a, b) {
+  const rx = q.x - p.x, ry = q.y - p.y, sx = b.x - a.x, sy = b.y - a.y, d = rx * sy - ry * sx;
+  if (Math.abs(d) < 1e-6) return null;
+  const t = ((a.x - p.x) * sy - (a.y - p.y) * sx) / d, u = ((a.x - p.x) * ry - (a.y - p.y) * rx) / d;
+  return t > 0 && t <= 1 && u >= 0 && u <= 1 ? { x: p.x + t * rx, y: p.y + t * ry } : null;
+}
+
+function sweep(p, q, dt, now) {
+  const px = dist(p, q) / dt, speed = px / H;
+  if (speed < MIN_SPEED) return;
+  for (const s of strings) {
+    if (now - s.last < 80) continue;
+    const at = crossing(p, q, s.a, s.b);
+    if (!at) continue;
+    lastPlay = now;
+    pluck(s, clamp((speed - MIN_SPEED) / 3.5) ** 0.7, at, now);
+    gameHit(s, at, now);
+    say('flick ' + Math.round(px) + ' px/s', 'play ' + s.note.name);
+  }
+}
+
+// ---------- Move a string by its end ----------
+function grabAt(p, radius) {
+  if (game) return null;
+  for (let k = strings.length - 1; k >= 0; k--) for (const end of ['a', 'b']) if (dist(strings[k][end], p) < radius) {
+    const o = strings[k], s = { ...o, a: { ...o.a }, b: { ...o.b } };
+    save(); strings[k] = s; // a copy, so Undo brings back the old position
+    return { s, end, shift: s.note.i - noteFor(dist(s.a, s.b)).i };
+  }
+  return null;
+}
+function moveGrab(gr, p, now) {
+  const s = gr.s; s[gr.end] = { x: p.x, y: p.y };
+  const i = clamp(noteFor(dist(s.a, s.b)).i + gr.shift, 0, NOTES - 1);
+  if (i !== s.note.i) { s.note = noteAt(i); pluck(s, 0.2, mid(s.a, s.b), now); }
+}
+function dropGrab(gr) {
+  if (dist(gr.s.a, gr.s.b) < minLen()) { strings = strings.filter(s => s !== gr.s); toast('String removed'); }
+  else say('string moved', 'hold ' + gr.s.note.name);
+}
+
+// ---------- Looper: Space to arm, first note starts it, Space again to loop, Space to stop ----------
+let loop = null;
+function capture(s, vel, at, now) {
+  if (loop?.state !== 'rec') return;
+  loop.t0 ??= now;
+  loop.events.push({ t: now - loop.t0, s, i: s.note.i, vel, v: voice, u: dist(at, s.a) / (dist(s.a, s.b) || 1), x: at.x / W });
+}
+function loopLabel() {
+  $('loop').textContent = (!loop ? 'Loop' : loop.state === 'rec' ? 'Finish loop' : 'Stop loop') + ' (Space)';
+  $('loop').classList.toggle('on', !!loop);
+}
+function toggleLoop() {
+  const now = performance.now();
+  if (!loop) { loop = { state: 'rec', events: [], timers: new Set() }; toast('Play something, then press Space'); }
+  else if (loop.state === 'rec' && loop.events.length) {
+    const beatMs = EIGHTH * 2000, raw = now - loop.t0;
+    loop.len = beat ? Math.max(1, Math.round(raw / beatMs)) * beatMs : Math.max(raw, 300); // whole beats when the beat is on
+    loop.state = 'play'; loop.t0 += loop.len; loopCycle(loop); toast('Looping. Play over it');
+  } else { if (loop.state === 'play') toast('Loop stopped'); loop.timers.forEach(clearTimeout); loop = null; }
+  loopLabel();
+}
+function loopCycle(L) {
+  const later = (t, fn) => { const id = setTimeout(() => { L.timers.delete(id); fn(); }, Math.max(0, t - performance.now())); L.timers.add(id); };
+  for (const e of L.events) later(L.t0 + e.t % L.len, () => {
+    if (strings.includes(e.s)) pluck(e.s, e.vel, { x: e.s.a.x + (e.s.b.x - e.s.a.x) * e.u, y: e.s.a.y + (e.s.b.y - e.s.a.y) * e.u }, performance.now(), e.v, false);
+    else sound(noteAt(e.i), e.vel, e.x * W, e.v);
+  });
+  later(L.t0 + L.len, () => { L.t0 += L.len; loopCycle(L); });
+}
+
+// ---------- Video recording: the canvas plus the instrument's own sound, no microphone ----------
+let rec = null;
+function toggleRec() {
+  if (rec) { rec.stop(); return; }
+  const type = ['video/mp4;codecs=avc1.640033,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(t => window.MediaRecorder?.isTypeSupported(t));
+  if (!type || !canvas.captureStream) { toast('This browser cannot record video'); return; }
+  const tap = ac.createMediaStreamDestination(), stream = canvas.captureStream(30), parts = [];
+  comp.connect(tap); stream.addTrack(tap.stream.getAudioTracks()[0]);
+  const done = () => { clearInterval(tick); comp.disconnect(tap); stream.getTracks().forEach(t => t.stop()); rec = null; $('rec').textContent = 'Record video (R)'; $('rec').classList.remove('on'); };
+  const t0 = performance.now(), label = () => { const t = Math.floor((performance.now() - t0) / 1000); $('rec').textContent = `Stop ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} (R)`; };
+  let tick;
+  try {
+    rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8e6 });
+    rec.ondataavailable = e => e.data.size && parts.push(e.data);
+    rec.onerror = () => toast('Recording stopped: the browser reported an error');
+    rec.onstop = () => {
+      done();
+      if (!parts.length) { toast('Nothing was recorded'); return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(parts, { type: type.split(';')[0] }));
+      a.download = 'air-strings.' + (type.includes('mp4') ? 'mp4' : 'webm'); a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast('Video saved to your downloads');
+    };
+    rec.start(1000);
+  } catch (e) { console.error(e); done(); toast('This browser cannot record video'); return; }
+  label(); tick = setInterval(label, 500); $('rec').classList.add('on');
+}
+
+// ---------- Sound, scale, camera picture, share link ----------
+let showCam = true;
+function labels() { $('voice').textContent = `Sound: ${VOICES[voice].name} (S)`; $('scale').textContent = `Scale: ${SCALES[scale].name} (M)`; }
+function retune() { for (const s of new Set([strings, ...history].flat())) s.note = noteAt(s.note.i); labels(); }
+function nextVoice() { voice = (voice + 1) % VOICES.length; labels(); toast(VOICES[voice].name + ' sound'); }
+function nextScale() { scale = (scale + 1) % SCALES.length; retune(); toast(SCALES[scale].name + ' scale'); }
+function toggleCam() { showCam = !showCam; $('bg').textContent = (showCam ? 'Hide' : 'Show') + ' camera (V)'; }
+// Link format: #s=scale.voice.theme then .ax-ay-bx-by-note per string, positions in thousandths of the window.
+async function share() {
+  if (!strings.length) { toast('Make some strings first'); return; }
+  const k = (v, max) => Math.round(clamp(v / max) * 1000);
+  const hash = '#s=' + [scale, voice, theme, ...strings.map(s => [k(s.a.x, W), k(s.a.y, H), k(s.b.x, W), k(s.b.y, H), s.note.i].join('-'))].join('.');
+  window.history.replaceState(null, '', hash);
+  try { await navigator.clipboard.writeText(location.href); toast('Link copied. It opens these strings'); }
+  catch { toast('Copy the link from the address bar'); }
+}
+function openShared() {
+  const m = /^#s=(\d)\.(\d)\.(\d)((?:\.\d{1,4}-\d{1,4}-\d{1,4}-\d{1,4}-\d{1,2})+)$/.exec(location.hash);
+  if (!m) return;
+  scale = Math.min(+m[1], SCALES.length - 1); voice = Math.min(+m[2], VOICES.length - 1); theme = Math.min(+m[3], THEMES.length - 1);
+  strings = m[4].slice(1).split('.').slice(0, MAX_STRINGS).map(t => {
+    const [ax, ay, bx, by, i] = t.split('-').map(Number), q = v => clamp(v / 1000);
+    return { a: { x: q(ax) * W, y: q(ay) * H }, b: { x: q(bx) * W, y: q(by) * H }, note: noteAt(Math.min(i, NOTES - 1)), amp: 0, t: 0, last: 0 };
+  });
+  labels(); $('msg').textContent = 'Someone shared these strings with you. Start to play them.';
+}
+
+// ---------- Actions: finger gestures, number keys and the guide all run these ----------
+let toastT;
+function toast(text) { $('toast').textContent = text; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 1800); }
+
+function harp() {
+  save(); game = null;
+  const now = performance.now();
+  strings = [0, 1, 2, 3, 4].map(k => {
+    const x = W * (0.3 + 0.1 * k), half = H * (0.31 - 0.025 * k), y = H * 0.46;
+    return { a: { x, y: y - half }, b: { x, y: y + half }, note: noteAt(10 + k), amp: 0, t: now, last: 0 };
+  });
+  strum(false);
+}
+function strum(back = true) {
+  const up = [...strings].sort((a, b) => a.note.i - b.note.i), order = back ? [...up, ...up.slice(0, -1).reverse()] : up;
+  order.forEach((s, k) => setTimeout(() => { if (strings.includes(s)) pluck(s, back ? 0.5 : 0.3, mid(s.a, s.b), performance.now()); }, k * (back ? 130 : 90)));
+}
+
+const ACTIONS = {
+  0: { name: 'Clear', run() { if (strings.length) save(); strings = []; game = null; toast('Screen cleared'); } },
+  1: { name: 'Strum', run() { if (strings.length) { strum(); toast('Magic strum'); } else toast('Make strings first: hold up 5 fingers'); } },
+  2: { name: 'Colours', run() { theme = (theme + 1) % THEMES.length; toast(THEMES[theme].name + ' colours'); for (const s of strings) burst(mid(s.a, s.b).x, mid(s.a, s.b).y, hue(s.note), 20, 260); } },
+  3: { name: 'Beat', run() { toast(toggleBeat() ? 'Beat on: one string per beat' : 'Beat off'); } },
+  4: { name: 'Game', run() { if (game) { game = null; toast('Game stopped'); } else { harp(); game = { step: 0, score: 0, combo: 0, t: performance.now() }; toast('Play the string that lights up'); } } },
+  5: { name: '5 strings', run() { harp(); toast('5 strings ready. Flick to play'); } },
+};
+function act(n) { ACTIONS[n].run(); say(n ? 'gesture ' + n : 'gesture fist', ACTIONS[n].name.toLowerCase()); }
+
+// Soft backing loop. Chords are scale degrees, so it follows the chosen scale.
+const CHORDS = [[0, 3, 7], [-1, 2, 5], [0, 3, 7], [-2, 1, 3]], EIGHTH = 60 / 84 / 2;
+let beat = null;
+function toggleBeat() {
+  if (!ac) return false;
+  if (beat) { clearInterval(beat.id); beat.bus.gain.setTargetAtTime(0, ac.currentTime, 0.08); const b = beat.bus; setTimeout(() => b.disconnect(), 800); beat = null; return false; }
+  const bus = ac.createGain(); bus.gain.value = 0.5; bus.connect(out);
+  beat = { bus, step: 0, next: ac.currentTime + 0.08, id: setInterval(beatTick, 40) };
+  return true;
+}
+function tone(type, f0, f1, peak, t, len, attack) {
+  const o = ac.createOscillator(), e = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + 0.12);
+  e.gain.setValueAtTime(0.0001, t); e.gain.linearRampToValueAtTime(peak, t + attack); e.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  o.connect(e).connect(beat.bus); o.start(t); o.stop(t + len);
+}
+function beatTick() {
+  if (beat.next < ac.currentTime) beat.next = ac.currentTime + 0.02;
+  while (beat.next < ac.currentTime + 0.15) {
+    const k = beat.step % 8, t = beat.next;
+    if (k === 0 || k === 4) tone('sine', 150, 50, 0.8, t, 0.3, 0.004);
+    if (k % 2) tone('square', 7200, 7200, 0.025, t, 0.05, 0.002);
+    if (k === 0) for (const c of CHORDS[beat.step / 8 % 4]) { const m = 48 + 12 * Math.floor(c / 5) + SCALES[scale].steps[(c + 5) % 5], f = 440 * 2 ** ((m - 69) / 12); tone('triangle', f, f, 0.13, t, EIGHTH * 8, 0.25); }
+    beat.step = (beat.step + 1) % 32; beat.next += EIGHTH;
+  }
+}
+
+// Follow-the-light: a short tune on the five strings, one lit string at a time. No penalty for extra notes.
+const TUNE = [0, 1, 2, 3, 2, 1, 0, 2, 3, 4, 3, 2, 1, 2, 3, 1, 2, 1, 0, 3, 2, 1, 2, 0];
+let game = null;
+const target = () => game && strings.find(s => s.note.i === 10 + TUNE[game.step]);
+function gameHit(s, at, now) {
+  if (!game || s !== target()) return;
+  game.combo = now - game.t < 2000 ? Math.min(game.combo + 1, 5) : 1;
+  game.t = now; game.score += 10 * game.combo;
+  rocket(at.x, at.y, hue(s.note), 0.6);
+  if (++game.step < TUNE.length) return;
+  toast('Tune complete! Score ' + game.score); game = null;
+  for (let i = 0; i < 7; i++) setTimeout(() => rocket(W * (0.15 + 0.7 * Math.random()), H * 0.9, Math.random() * 360, 1), i * 220);
+}
+
+// Which number the hand shows: 1-5, 0 for a fist, null for anything else.
+function pose(p, size) {
+  if (p[0].y - p[9].y < size * 0.6) return null; // hand must be upright
+  const d = i => dist(p[i], p[0]);
+  if ([8, 12, 16, 20].every(t => d(t) < d(t - 3))) return 0;
+  const up = [8, 12, 16, 20].map(t => d(t) > d(t - 2) * 1.12), n = up.filter(Boolean).length;
+  if (!n || up.lastIndexOf(true) !== n - 1) return null; // count from the index finger
+  if (n < 4) return n;
+  const thumb = dist(p[4], p[17]) / dist(p[2], p[17]);
+  return thumb > 1 ? 5 : thumb < 0.88 ? 4 : null;
+}
+const HOLD = 900; // ms a pose must be held still, so playing never triggers one
+let gestureQuiet = 0; // during the game only 4 (stop) and fist (clear) count, so a resting hand can't end it
+function gesture(h, raw, size, now) {
+  const n = pose(raw, size), c = raw[9];
+  if (n === h.pose && n !== null) h.poseSeen = now;
+  else if (now - (h.poseSeen || 0) > 150) { h.pose = n; h.poseT = h.poseSeen = now; h.anchor = c; h.fired = false; }
+  if (h.pose == null) return;
+  if (dist(c, h.anchor) > size * 0.4 || draft || now - lastPlay < 600 || now < gestureQuiet || (game && h.pose !== 0 && h.pose !== 4)) { h.anchor = c; h.poseT = now; }
+  if (h.fired || now - h.poseT < HOLD) return;
+  act(h.pose); gestureQuiet = now + 1200;
+  for (const o of hands) o.fired = true; // change pose before the next one counts
+}
+
+// ---------- Hands ----------
+const TIPS = [4, 8, 12, 16, 20];
+const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+const hands = [0, 1].map(() => ({ pts: null, seen: 0, pinched: false, quiet: 0, grip: null }));
+
+// Match detections to the two tracked hands by position; left/right labels can flip between frames.
+function assign(dets) {
+  const cost = (h, d) => h.pts ? dist(h.pts[9], d[9]) : W;
+  if (!dets.length) return [];
+  if (dets.length === 1) return [[cost(hands[0], dets[0]) <= cost(hands[1], dets[0]) ? hands[0] : hands[1], dets[0]]];
+  const [d, e] = dets, straight = cost(hands[0], d) + cost(hands[1], e) <= cost(hands[0], e) + cost(hands[1], d);
+  return [[hands[0], straight ? d : e], [hands[1], straight ? e : d]];
+}
+
+function updateHands(dets, now) {
+  for (const [h, raw] of assign(dets)) {
+    const dt = (now - h.seen) / 1000, old = h.pts;
+    const fresh = !old || dt > 0.15 || dist(old[9], raw[9]) > W * 0.3;
+    h.pts = fresh ? raw : raw.map((p, i) => ({ x: old[i].x + (p.x - old[i].x) * SMOOTH, y: old[i].y + (p.y - old[i].y) * SMOOTH }));
+    if (fresh) { h.trail = []; h.pose = null; h.poseSeen = 0; }
+    h.trail.push(TIPS.map(t => h.pts[t])); if (h.trail.length > 8) h.trail.shift();
+    h.seen = now;
+    const size = Math.max(dist(raw[0], raw[9]), dist(raw[5], raw[17]) * 1.5, 1), gap = dist(raw[4], raw[8]) / size;
+    h.raw = raw; h.size = size;
+    const was = h.pinched;
+    h.pinched = gap < (was ? PINCH_OFF : PINCH_ON);
+    if (h.pinched) h.grip = mid(h.pts[4], h.pts[8]);
+    if (h.pinched && !was) { say('fingers touch, gap ' + gap.toFixed(2), 'pinch'); if (!draft) h.grab = grabAt(h.grip, 36); }
+    if (h.grab && h.pinched) { moveGrab(h.grab, h.grip, now); gestureQuiet = now + 800; }
+    if (h.grab && !h.pinched) { dropGrab(h.grab); h.grab = null; }
+    if (was && !h.pinched) h.quiet = now + 250; // opening fingers should not pluck
+    if (!fresh && !h.pinched && now > h.quiet && dt > 0) for (const t of TIPS) sweep(old[t], h.pts[t], dt, now);
+  }
+  for (const h of hands) if (h.pts && now - h.seen > 250) { h.pts = null; h.pinched = false; h.pose = null; if (h.grab) { dropGrab(h.grab); h.grab = null; } }
+
+  const [l, r] = hands;
+  if (l.pinched && r.pinched && !l.grab && !r.grab) draft = { a: l.grip, b: r.grip, hands: true };
+  else if (draft?.hands) { addString(draft.a, draft.b, now); l.quiet = r.quiet = now + 350; gestureQuiet = now + 800; draft = null; }
+  for (const h of hands) if (h.pts && h.seen === now) gesture(h, h.raw, h.size, now);
+}
+
+// ---------- Mouse / touch: drag to make a string, move across to play ----------
+let ptr = null, held = null;
+const at = e => ({ x: e.clientX, y: e.clientY, t: performance.now() });
+canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); const p = at(e); held = grabAt(p, 18); if (!held) draft = { a: p, b: p }; };
+canvas.onpointermove = e => {
+  const p = at(e);
+  if (held) moveGrab(held, p, p.t);
+  else if (draft && !draft.hands) draft.b = p;
+  else if (ptr && p.t > ptr.t && p.t - ptr.t < 150) sweep(ptr, p, (p.t - ptr.t) / 1000, p.t);
+  ptr = p;
+};
+canvas.onpointerup = canvas.onpointercancel = e => {
+  if (held) { dropGrab(held); held = null; ptr = null; return; }
+  if (draft && !draft.hands) { if (dist(draft.a, draft.b) > 5) addString(draft.a, draft.b, performance.now()); draft = null; ptr = null; }
+};
+
+// ---------- Log panel ----------
+function say(left, right) {
+  const row = document.createElement('div'), l = document.createElement('span'), r = document.createElement('span');
+  l.textContent = '> ' + left; r.textContent = '→ ' + right; row.append(l, r); $('lines').append(row);
+  while ($('lines').childElementCount > 10) $('lines').firstChild.remove();
+}
+let frames = 0, cost = 0, statT = performance.now();
+function stats(now) {
+  if (now - statT < 500) return;
+  const n = hands.filter(h => h.pts).length;
+  $('fps').textContent = landmarker ? `${Math.round(frames * 1000 / (now - statT))} fps  ${frames ? (cost / frames).toFixed(0) : '-'} ms` : 'mouse';
+  $('stats').textContent = `hands ${n}   points ${n * 21}   strings ${strings.length}`;
+  frames = cost = 0; statT = now;
+}
+
+// ---------- Drawing ----------
+function drawString(a, b, note, amp, now, live, s) {
+  const len = dist(a, b) || 1, nx = -(b.y - a.y) / len, ny = (b.x - a.x) / len, t = now / 1000;
+  const grad = g.createLinearGradient(a.x, a.y, b.x, b.y);
+  for (let i = 0; i <= 4; i++) grad.addColorStop(i / 4, `hsl(${hue(note, i / 4)} 100% ${live ? 72 : 62}%)`);
+  g.beginPath();
+  for (let i = 0; i <= 48; i++) {
+    const s = i / 48;
+    const o = amp * (Math.sin(Math.PI * s) * Math.sin(t * 75) + 0.45 * Math.sin(2 * Math.PI * s) * Math.sin(t * 118) + 0.25 * Math.sin(3 * Math.PI * s) * Math.sin(t * 171));
+    g.lineTo(a.x + (b.x - a.x) * s + nx * o, a.y + (b.y - a.y) * s + ny * o);
+  }
+  const hot = clamp(amp / 15);
+  g.strokeStyle = grad; g.lineCap = 'round';
+  for (const [w, al] of [[22 + hot * 16, 0.1 + hot * 0.12], [10 + hot * 6, 0.25], [4, 1]]) { g.lineWidth = w; g.globalAlpha = al; g.stroke(); }
+  g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.globalAlpha = 0.45 + hot * 0.55; g.stroke(); g.globalAlpha = 1;
+  g.fillStyle = grad;
+  for (const p of [a, b]) { g.beginPath(); g.arc(p.x, p.y, 6, 0, 7); g.fill(); }
+  // Pulses of light run from the plucked point to both ends.
+  const age = s?.last ? (now - s.last) / 450 : 9;
+  if (age < 1) for (const u of [s.u - age, s.u + age]) if (u > 0 && u < 1) {
+    const x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u;
+    g.globalAlpha = 0.35 * (1 - age); g.beginPath(); g.arc(x, y, 18, 0, 7); g.fill();
+    g.globalAlpha = 1 - age; g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); g.fillStyle = grad;
+  }
+  g.globalAlpha = 1;
+  // Label sits just past the upper end, clear of fingers and sparks.
+  const [top, low] = a.y < b.y ? [a, b] : [b, a], lx = top.x + (top.x - low.x) / len * 26, ly = top.y + (top.y - low.y) / len * 26;
+  g.font = '600 15px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 4; g.strokeStyle = '#000a'; g.fillStyle = '#fff';
+  g.strokeText(note.name, lx, ly); g.fillText(note.name, lx, ly);
+}
+
+// Video is mirrored and cropped to fill the window.
+function fit() {
+  const vw = video.videoWidth || 1, vh = video.videoHeight || 1, k = Math.max(W / vw, H / vh);
+  return { w: vw * k, h: vh * k, x: (W - vw * k) / 2, y: (H - vh * k) / 2 };
+}
+
+let lastVideo = -1, prevT = performance.now();
+function frame() {
+  requestAnimationFrame(frame);
+  const now = performance.now(), dt = Math.min(0.05, (now - prevT) / 1000); prevT = now;
+  const f = fit();
+
+  if (landmarker && video.readyState >= 2 && video.currentTime !== lastVideo) {
+    lastVideo = video.currentTime;
+    const res = landmarker.detectForVideo(video, now), end = performance.now();
+    cost += end - now; frames++;
+    updateHands(res.landmarks.map(h => h.map(p => ({ x: f.x + (1 - p.x) * f.w, y: f.y + p.y * f.h }))), now);
+  }
+
+  g.fillStyle = '#0b0a10'; g.fillRect(0, 0, W, H);
+  if (showCam && video.readyState >= 2) {
+    g.save(); g.translate(W, 0); g.scale(-1, 1); g.drawImage(video, f.x, f.y, f.w, f.h); g.restore();
+    g.fillStyle = '#0b0a1055'; g.fillRect(0, 0, W, H);
+  }
+
+  // Fingertips leave ribbons of light.
+  g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+  for (const h of hands) if (h.pts && !h.pinched) for (let k = 1; k < h.trail.length; k++) for (let i = 0; i < 5; i++) {
+    const p = h.trail[k - 1][i], q = h.trail[k][i];
+    if (dist(p, q) < 5) continue;
+    g.strokeStyle = `hsl(${THEMES[theme].base(i * 5)} 100% 62% / ${k / h.trail.length * 0.7})`; g.lineWidth = k * 1.3;
+    g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke();
+  }
+  g.globalCompositeOperation = 'source-over';
+
+  for (const h of hands) if (h.pts) {
+    g.strokeStyle = '#ff2f45'; g.lineWidth = 2; g.beginPath();
+    for (const [i, j] of BONES) { g.moveTo(h.pts[i].x, h.pts[i].y); g.lineTo(h.pts[j].x, h.pts[j].y); }
+    g.stroke(); g.fillStyle = '#b8ff5c';
+    for (const p of h.pts) { g.beginPath(); g.arc(p.x, p.y, 4, 0, 7); g.fill(); }
+    if (h.pinched) { g.strokeStyle = '#fff'; g.beginPath(); g.arc(h.grip.x, h.grip.y, 16, 0, 7); g.stroke(); }
+    // Name the gesture on the palm while a ring fills up.
+    const held = h.pose != null && !h.fired ? (now - h.poseT) / HOLD : 0;
+    if (held > 0.15) {
+      const c = mid(h.pts[0], h.pts[9]), R = 40;
+      g.fillStyle = '#0b0a10c7'; g.beginPath(); g.arc(c.x, c.y, R, 0, 7); g.fill();
+      g.strokeStyle = '#ffd34d'; g.lineWidth = 6; g.beginPath(); g.arc(c.x, c.y, R, -1.571, -1.571 + 6.283 * clamp(held)); g.stroke();
+      g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '600 14px system-ui, sans-serif';
+      g.fillText(ACTIONS[h.pose].name, c.x, c.y);
+    }
+  }
+
+  const aim = target();
+  if (game && !aim) game = null;
+  if (aim) {
+    const pulse = 0.5 + 0.5 * Math.sin(now / 160);
+    g.strokeStyle = '#fff'; g.lineCap = 'round'; g.lineWidth = 34 + 14 * pulse; g.globalAlpha = 0.2 + 0.2 * pulse;
+    g.beginPath(); g.moveTo(aim.a.x, aim.a.y); g.lineTo(aim.b.x, aim.b.y); g.stroke(); g.globalAlpha = 1;
+  }
+  for (const s of strings) drawString(s.a, s.b, s.note, s.amp * Math.exp(-(now - s.t) / 450), now, s === aim, s);
+  if (game) {
+    g.font = '600 22px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 5; g.strokeStyle = '#000a'; g.fillStyle = '#fff';
+    const text = `Score ${game.score}   ×${game.combo}   ${game.step}/${TUNE.length}`;
+    g.strokeText(text, W / 2, 36); g.fillText(text, W / 2, 36);
+  }
+  if (draft && dist(draft.a, draft.b) > 5) drawString(draft.a, draft.b, noteFor(dist(draft.a, draft.b)), 1.5, now, true);
+
+  g.globalCompositeOperation = 'lighter';
+  rings = rings.filter(r => (r.life -= dt * 2) > 0);
+  for (const r of rings) {
+    g.strokeStyle = `hsl(${r.hue} 100% 65% / ${r.life * 0.8})`; g.lineWidth = 1 + 5 * r.life;
+    g.beginPath(); g.arc(r.x, r.y, r.size * (1 - r.life ** 2), 0, 7); g.stroke();
+  }
+  const drag = Math.exp(-2 * dt), opened = [];
+  sparks = sparks.filter(p => {
+    p.life -= dt * p.fade;
+    if (p.life > 0) return true;
+    if (p.rocket) opened.push(p);
+    return false;
+  });
+  for (const p of opened) {
+    burst(p.x, p.y, p.hue, 45 + 45 * p.rocket, 300 + 160 * p.rocket, true); burst(p.x, p.y, p.hue + 60, 20, 180);
+    rings.push({ x: p.x, y: p.y, hue: p.hue, life: 1, size: 120 });
+  }
+  g.lineCap = 'round';
+  for (const p of sparks) {
+    if (!p.rocket) { p.vx *= drag; p.vy = p.vy * drag + 220 * dt; }
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    const al = p.twinkle && p.life < 0.6 ? p.life * (0.3 + Math.random() * 0.7) : p.life;
+    g.strokeStyle = `hsl(${p.hue} 100% ${52 + 14 * p.life}% / ${al})`; g.lineWidth = p.size * (0.5 + p.life);
+    g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * 0.045, p.y - p.vy * 0.045); g.stroke();
+  }
+  g.globalCompositeOperation = 'source-over';
+  stats(now);
+}
+frame();
+
+// ---------- Start ----------
+async function loadTracker() {
+  const { FilesetResolver, HandLandmarker } = await import(MP + '/vision_bundle.mjs');
+  const files = await FilesetResolver.forVisionTasks(MP + '/wasm');
+  const make = delegate => HandLandmarker.createFromOptions(files, {
+    baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'VIDEO', numHands: 2,
+    minHandDetectionConfidence: 0.5, minTrackingConfidence: 0.5,
+  });
+  try { return await make('GPU'); } catch { return make('CPU'); }
+}
+function begin() { $('start').hidden = true; $('tools').hidden = false; $('log').hidden = $('guide').hidden = innerWidth <= 640; }
+
+$('mouse').onclick = () => { initAudio(); begin(); toast(strings.length ? 'Sweep across a string to play' : 'Drag to draw a string, then sweep across it'); };
+$('cam').onclick = async () => {
+  initAudio();
+  $('cam').disabled = true; $('msg').textContent = 'Allow the camera when your browser asks.';
+  let stream;
+  try {
+    if (!navigator.mediaDevices) throw new Error('Open this page through http://localhost, not as a file.');
+    stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 }, facingMode: 'user' }, audio: false });
+    video.srcObject = stream; await video.play();
+    $('msg').textContent = 'Loading the hand tracker. The first load takes a few seconds.';
+    landmarker = await loadTracker();
+    begin(); say('camera on', 'show your hands'); toast(strings.length ? 'Flick a string to play' : 'Hold up 5 fingers to begin');
+  } catch (e) {
+    stream?.getTracks().forEach(t => t.stop()); video.srcObject = null;
+    $('msg').textContent = e.name === 'NotAllowedError' ? 'Camera access was blocked. Allow it in the address bar, then try again.'
+      : e.name === 'NotFoundError' ? 'No camera found. Connect one, or use the mouse.'
+      : stream ? 'The hand tracker did not load. Check your internet connection and try again.' : 'The camera did not start: ' + e.message;
+    console.error(e);
+  }
+  $('cam').disabled = false;
+};
+
+const undo = () => { if (history.length) strings = history.pop(); }, clear = () => act(0), guide = () => { $('guide').hidden = !$('guide').hidden; }, toggle = () => { $('log').hidden = !$('log').hidden; };
+$('undo').onclick = undo; $('clear').onclick = clear; $('panel').onclick = toggle; $('help').onclick = guide;
+$('rec').onclick = toggleRec; $('loop').onclick = toggleLoop; $('voice').onclick = nextVoice; $('scale').onclick = nextScale; $('bg').onclick = toggleCam; $('share').onclick = share;
+// After a mouse click, give the keyboard back to the shortcuts (Space would press the button again).
+for (const b of document.querySelectorAll('#tools button, #guide button')) b.addEventListener('click', e => { if (e.detail) b.blur(); });
+for (const b of document.querySelectorAll('#guide button')) b.onclick = () => act(+b.dataset.n);
+addEventListener('keydown', e => {
+  if (!$('start').hidden || e.metaKey || e.ctrlKey) return;
+  if (/^[0-5]$/.test(e.key)) { if (!e.repeat) act(+e.key); return; }
+  if (e.repeat || (e.key === ' ' && e.target.closest?.('button'))) return;
+  ({ z: undo, c: clear, l: toggle, h: guide, r: toggleRec, ' ': toggleLoop, s: nextVoice, m: nextScale, v: toggleCam, k: share })[e.key.toLowerCase()]?.();
+});
+
+openShared();
+
+// Console access for debugging: feed fake hands, inspect strings, render a note.
+window.airStrings = { updateHands, karplus, noteFor, loadTracker, get strings() { return strings; }, get game() { return game; }, get beat() { return !!beat; }, get theme() { return theme; }, get loop() { return loop; }, VOICES };
+</script>
+</body>
+</html>
